@@ -1,0 +1,127 @@
+html<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Excel Editor - Trình nhập liệu</title>
+    <!-- Sử dụng thư viện SheetJS (xlsx) để đọc/ghi tệp -->
+    <script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; margin: 30px; background-color: #f4f6f8; }
+        .container { max-width: 500px; margin: auto; background: white; padding: 25px; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+        h2, h3 { color: #333; margin-bottom: 15px; }
+        .file-upload { background: #e0f2fe; padding: 15px; border-radius: 6px; border: 2px dashed #0284c7; margin-bottom: 20px; text-align: center; }
+        input[type="file"] { display: none; }
+        .custom-file-upload { display: inline-block; padding: 10px 15px; cursor: pointer; background: #0284c7; color: white; border-radius: 4px; transition: 0.3s; }
+        .custom-file-upload:hover { background: #0369a1; }
+        .form-group { margin-bottom: 15px; }
+        input[type="text"] { width: 100%; padding: 10px; margin-top: 5px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box; }
+        button { width: 100%; padding: 12px; background: #10b981; color: white; border: none; border-radius: 4px; font-size: 16px; cursor: pointer; transition: 0.3s; margin-top: 10px; }
+        button:hover { background: #059669; }
+        #fileName { display: block; margin-top: 10px; font-size: 14px; color: #555; }
+        .alert { margin-top: 15px; padding: 10px; border-radius: 4px; text-align: center; display: none; font-size: 14px; }
+        .alert.success { background-color: #d1e7dd; color: #0f5132; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>Trình nhập liệu Excel</h2>
+    
+    <div class="file-upload">
+        <label for="excelFile" class="custom-file-upload">Chọn tệp Excel (.xlsx, .xls)</label>
+        <input type="file" id="excelFile" accept=".xlsx,.xls">
+        <span id="fileName">Chưa có tệp nào được chọn</span>
+    </div>
+
+    <h3>Nhập dữ liệu</h3>
+    <div class="form-group">
+        <input type="text" id="name" placeholder="Họ tên">
+    </div>
+    <div class="form-group">
+        <input type="text" id="email" placeholder="Email">
+    </div>
+    <div class="form-group">
+        <input type="text" id="phone" placeholder="Số điện thoại">
+    </div>
+
+    <button onclick="saveToExcel()">Ghi vào Excel</button>
+    <div id="statusAlert" class="alert"></div>
+</div>
+
+<script>
+    let workbook;
+    let fileName = "data.xlsx";
+
+    // Lắng nghe sự kiện tải tệp lên
+    document.getElementById('excelFile').addEventListener('change', function(e){
+        const file = e.target.files[0];
+        if(!file) return;
+
+        fileName = file.name;
+        document.getElementById('fileName').innerText = "Tệp đang chọn: " + fileName;
+
+        const reader = new FileReader();
+        reader.onload = function(event){
+            const data = new Uint8Array(event.target.result);
+            workbook = XLSX.read(data, { type: 'array' });
+            showAlert('Đã tải tệp Excel thành công!', 'success');
+        };
+        reader.readAsArrayBuffer(file);
+    });
+
+    // Xử lý ghi dữ liệu
+    function saveToExcel(){
+        if(!workbook){
+            showAlert('Vui lòng tải tệp Excel trước khi ghi dữ liệu!', 'error');
+            return;
+        }
+
+        const name = document.getElementById('name').value.trim();
+        const email = document.getElementById('email').value.trim();
+        const phone = document.getElementById('phone').value.trim();
+
+        if(!name || !email || !phone) {
+            showAlert('Vui lòng điền đầy đủ tất cả các trường!', 'error');
+            return;
+        }
+
+        // Lấy sheet đầu tiên
+        const sheetName = workbook.SheetNames[0];
+        const worksheet = workbook.Sheets[sheetName]; 
+        
+        // Chuyển đổi dữ liệu sheet sang JSON (dạng mảng 2 chiều)
+        let data = XLSX.utils.sheet_to_json(worksheet, {header: 1});
+
+        // Đẩy dòng dữ liệu mới vào mảng
+        data.push([name, email, phone]);
+
+        // Cập nhật mảng vào workbook
+        workbook.Sheets[sheetName] = XLSX.utils.aoa_to_sheet(data);
+
+        // Trình duyệt tự động tải xuống tệp mới (do chính sách bảo mật không cho phép ghi đè file gốc)
+        XLSX.writeFile(workbook, 'updated_' + fileName);
+
+        showAlert('Đã lưu dữ liệu vào Excel thành công!', 'success');
+
+        // Reset form nhập
+        document.getElementById('name').value = '';
+        document.getElementById('email').value = '';
+        document.getElementById('phone').value = '';
+    }
+
+    // Hiển thị thông báo
+    function showAlert(message, type) {
+        const alertBox = document.getElementById('statusAlert');
+        alertBox.innerText = message;
+        alertBox.className = 'alert ' + type;
+        alertBox.style.display = 'block';
+
+        setTimeout(() => {
+            alertBox.style.display = 'none';
+        }, 4000);
+    }
+</script>
+
+</body>
+</html>
